@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>АСУ «ЩИТ-2010» | Оперативный штаб КТО</title>
+    <style>
+        :root {
+            --bg-dark: #090c0f;
+            --bg-panel: #11161d;
+            --bg-card: #181f29;
+            --border-color: #2a3644;
+            --text-main: #d0d8e0;
+            --text-muted: #7a8999;
+            --accent-green: #2ea043;
+            --accent-amber: #d29922;
+            --accent-red: #da3633;
+            --accent-blue: #388bfd;
+            --font-mono: 'Courier New', Courier, monospace;
+            --font-sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .top-bar {
+            background-color: #06080a;
+            border-bottom: 2px solid var(--border-color);
+            padding: 8px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 54px;
+        }
+
+        .sys-title {
+            font-family: var(--font-mono);
+            font-weight: bold;
+            font-size: 1rem;
+            color: var(--accent-green);
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-blink {
+            width: 10px;
+            height: 10px;
+            background-color: var(--accent-green);
+            border-radius: 50%;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+        .hud-metrics {
+            display: flex;
+            gap: 12px;
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+        }
+
+        .metric-box {
+            background: var(--bg-panel);
+            padding: 4px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 3px;
+        }
+
+        .metric-val { font-weight: bold; }
+        .threat-low { color: var(--accent-green); }
+        .threat-med { color: var(--accent-amber); }
+        .threat-high { color: var(--accent-red); }
+
+        .sys-controls { display: flex; gap: 6px; }
+
+        .btn {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 6px 11px;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            display: inline-block;
+            text-align: center;
+            transition: 0.15s;
+        }
+        .btn:hover { border-color: var(--accent-blue); color: #fff; background: #1f2936; }
+        .btn-blue { background: #1a3352; border-color: var(--accent-blue); color: #fff; }
+        .btn-blue:hover { background: var(--accent-blue); }
+        .btn-red { background: #471616; border-color: var(--accent-red); color: #fff; }
+        .btn-red:hover { background: var(--accent-red); }
+        .btn-green { background: #164725; border-color: var(--accent-green); color: #fff; }
+        .btn-green:hover { background: var(--accent-green); }
+        .btn-disabled { opacity: 0.4; pointer-events: none; }
+
+        .workspace { display: flex; flex: 1; overflow: hidden; }
+
+        .sidebar-nav {
+            width: 235px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .nav-tabs { display: flex; flex-direction: column; }
+
+        .nav-btn {
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 13px 15px;
+            font-family: var(--font-mono);
+            font-size: 0.84rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .nav-btn:hover { background-color: var(--bg-card); color: var(--text-main); }
+        .nav-btn.active {
+            background-color: #1f2936;
+            color: #fff;
+            border-left: 4px solid var(--accent-blue);
+            font-weight: bold;
+        }
+
+        .badge {
+            background: var(--accent-red);
+            color: #fff;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            display: none;
+        }
+        .badge.visible { display: inline-block; }
+
+        .officer-card {
+            padding: 12px;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            background: #0c1015;
+            line-height: 1.45;
+        }
+
+        .main-view { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+
+        .tab-content { display: none; flex: 1; overflow-y: auto; padding: 18px; }
+        .tab-content.active { display: flex; flex-direction: column; }
+
+        .log-panel {
+            width: 315px;
+            background-color: #0c0f14;
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 10px 14px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .log-feed {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.77rem;
+        }
+
+        .log-entry {
+            padding: 8px;
+            background: var(--bg-panel);
+            border-left: 3px solid var(--border-color);
+            line-height: 1.35;
+        }
+        .log-entry.urgent { border-left-color: var(--accent-red); background: #211114; }
+        .log-entry.success { border-left-color: var(--accent-green); }
+        .log-entry.info { border-left-color: var(--accent-blue); }
+        .log-time { color: var(--text-muted); font-size: 0.69rem; display: block; margin-bottom: 3px; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 14px;
+            border-radius: 4px;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 0.94rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #fff;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-family: var(--font-mono);
+            border-radius: 2px;
+            background: #253140;
+            color: #a8b9cc;
+            margin-right: 4px;
+        }
+        .tag.red { background: #471616; color: #ff9999; }
+        .tag.green { background: #164725; color: #99ffbb; }
+        .tag.amber { background: #473616; color: #ffdd99; }
+
+        .cipher-box {
+            background: #080a0d;
+            border: 1px dashed var(--accent-amber);
+            padding: 10px;
+            font-family: var(--font-mono);
+            color: var(--accent-amber);
+            margin: 8px 0;
+            word-break: break-all;
+        }
+
+        .fake-input {
+            background: #080a0d;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            padding: 6px 10px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            width: 100%;
+            margin-top: 6px;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); }
+
+        #modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.86);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-box {
+            background: var(--bg-panel);
+            border: 2px solid var(--border-color);
+            width: 700px;
+            max-width: 92%;
+            max-height: 86vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 35px rgba(0,0,0,0.95);
+        }
+
+        .modal-body { padding: 20px; overflow-y: auto; line-height: 1.55; font-size: 0.92rem; }
+        .modal-footer { padding: 12px 20px; background: #0c0f14; border-top: 1px solid var(--border-color); text-align: right; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar">
+    <div class="sys-title">
+        <div class="status-blink"></div>
+        <span>АСУ «ЩИТ-2010» // ОПЕРАТИВНЫЙ ШТАБ КТО</span>
+    </div>
+    <div class="hud-metrics">
+        <div class="metric-box">ВРЕМЯ: <span id="hud-time" class="metric-val">14.10.2010 06:00</span></div>
+        <div class="metric-box">РЕСУРС (ОР): <span id="hud-ap" class="metric-val" style="color:var(--accent-blue)">14/16</span></div>
+        <div class="metric-box">УГРОЗА: <span id="hud-threat" class="metric-val threat-med">35%</span></div>
+        <div class="metric-box">ШТАБ: <span id="hud-leak" class="metric-val threat-low">ЧИСТ (0%)</span></div>
+    </div>
+    <div class="sys-controls" id="sys-controls"></div>
+</div>
+
+<div class="workspace">
+    <div class="sidebar-nav">
+        <div class="nav-tabs" id="nav-tabs"></div>
+        <div class="officer-card">
+            <div>РУКОВОДИТЕЛЬ ОШ:</div>
+            <div style="color:#fff; margin: 4px 0;">Полковник Громов А.В.</div>
+            <div>ДОПУСК: ОСОБОЙ ВАЖНОСТИ</div>
+            <div id="act-indicator" style="color:var(--accent-amber); margin-top:4px;">АКТ I: ПЕРВЫЙ УДАР</div>
+        </div>
+    </div>
+    <div class="main-view" id="main-view"></div>
+    <div class="log-panel">
+        <div class="panel-header">ЛЕНТА ОПЕРАТИВНЫХ ДОНЕСЕНИЙ</div>
+        <div id="log-feed" class="log-feed"></div>
+    </div>
+</div>
+
+<div id="modal-overlay">
+    <div class="modal-box">
+        <div class="panel-header" id="modal-title">СООБЩЕНИЕ СИСТЕМЫ</div>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-footer" id="modal-footer"></div>
+    </div>
+</div>
+
+<script>
+        <div class="metric-box">РЕСУРС (ОР): <span id="hud-ap" class="metric-val" style="color:var(--accent-blue)">14/16</span></div>
+        <div class="metric-box">УГРОЗА: <span id="hud-threat" class="metric-val threat-med">35%</span></div>
+        <div class="metric-box">ШТАБ: <span id="hud-leak" class="metric-val threat-low">ЧИСТ (0%)</span></div>
+    </div>
+    <div class="sys-controls" id="sys-controls"></div>
+</div>
+
+<div class="workspace">
+    <div class="sidebar-nav">
+        <div class="nav-tabs" id="nav-tabs"></div>
+        <div class="officer-card">
+            <div>РУКОВОДИТЕЛЬ ОШ:</div>
+            <div style="color:#fff; margin: 4px 0;">Полковник Громов А.В.</div>
+            <div>ДОПУСК: ОСОБОЙ ВАЖНОСТИ</div>
+            <div id="act-indicator" style="color:var(--accent-amber); margin-top:4px;">АКТ I: ПЕРВЫЙ УДАР</div>
+        </div>
+    </div>
+    <div class="main-view" id="main-view"></div>
+    <div class="log-panel">
+        <div class="panel-header">ЛЕНТА ОПЕРАТИВНЫХ ДОНЕСЕНИЙ</div>
+        <div id="log-feed" class="log-feed"></div>
+    </div>
+</div>
+
+<div id="modal-overlay">
+    <div class="modal-box">
+        <div class="panel-header" id="modal-title">СООБЩЕНИЕ СИСТЕМЫ</div>
+        <div class="modal-body" id="modal-body"></div>
+        <div class="modal-footer" id="modal-footer"></div>
+    </div>
+</div>
+
+<script>
+const State = {
+    act: 1,
+    timestamp: new Date(2010, 9, 14, 6, 0).getTime(),
+    ap: 14,
+    maxAp: 16,
+    threat: 35,
+    leakRisk: 0,
+    unlockedEvidence: ['ev_init', 'ev_rail'],
+    analyzedEvidence: [],
+    unlockedSuspects: ['sus_anon1'],
+    detainedSuspects: [],
+    interrogated: {},
+    unlockedSorm: ['sorm_01'],
+    decryptedSorm: [],
+    discoveredLocs: ['loc_hq', 'loc_rail', 'loc_depot'],
+    surveillance: [],
+    triangulated: [],
+    linkedClues: [],
+    completedRaids: [],
+    flags: {},
+    logs: []
+};
+
+const TABS = [
+    { id: 'tab-briefing', name: '01. СВОДКА И ЗАДАЧИ' },
+    { id: 'tab-map', name: '02. КАРТА И ПЕЛЕНГ' },
+    { id: 'tab-evidence', name: '03. УЛИКИ И ДОСЬЕ' },
+    { id: 'tab-sorm', name: '04. ПЕРЕХВАТЫ (СОРМ)' },
+    { id: 'tab-board', name: '05. СХЕМА СВЯЗЕЙ' },
+    { id: 'tab-interrogation', name: '06. ДОПРОСНАЯ (ИВС)' },
+    { id: 'tab-raids', name: '07. СИЛОВЫЕ АКЦИИ' }
+];
+
+const UI = {
+    init() {
+        const ctrl = document.getElementById('sys-controls');
+        ctrl.innerHTML = '';
+        this.makeBtn(ctrl, '+2 ЧАСА', 'btn', () => Engine.advanceTime(2));
+        this.makeBtn(ctrl, 'СОХРАНИТЬ', 'btn', () => Engine.saveGame());
+        this.makeBtn(ctrl, 'СБРОС', 'btn btn-red', () => Engine.resetGame());
+
+        const nav = document.getElementById('nav-tabs');
+        const main = document.getElementById('main-view');
+        nav.innerHTML = '';
+        main.innerHTML = '';
+
+        TABS.forEach((t, i) => {
+            const btn = document.createElement('div');
+            btn.className = 'nav-btn' + (i === 0 ? ' active' : '');
+            btn.setAttribute('data-tab', t.id);
+            btn.innerHTML = `<span>${t.name}</span><span class="badge">!</span>`;
+            btn.onclick = () => this.switchTab(t.id, btn);
+            nav.appendChild(btn);
+
+            const view = document.createElement('div');
+            view.id = t.id;
+            view.className = 'tab-content' + (i === 0 ? ' active' : '');
+            main.appendChild(view);
+        });
+
+        const mFooter = document.getElementById('modal-footer');
+        mFooter.innerHTML = '';
+        this.makeBtn(mFooter, 'ПРИНЯТО / ЗАКРЫТЬ', 'btn btn-blue', () => this.closeModal());
+    },
+
+    makeBtn(parent, text, cls, onClick) {
+        const b = document.createElement('div');
+        b.className = cls;
+        b.textContent = text;
+        b.onclick = onClick;
+        parent.appendChild(b);
+        return b;
+    },
+
+    switchTab(tabId, btnEl) {
+        document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(e => e.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        if (btnEl) {
+            btnEl.classList.add('active');
+            const b = btnEl.querySelector('.badge');
+            if (b) b.classList.remove('visible');
+        }
+        if (typeof Engine !== 'undefined') Engine.renderTab(tabId);
+    },
+
+    notify(tabId, text = '!') {
+        const btn = document.querySelector(`.nav-btn[data-tab="${tabId}"]`);
+        if (btn && !btn.classList.contains('active')) {
+            const b = btn.querySelector('.badge');
+            if (b) { b.textContent = text; b.classList.add('visible'); }
+        }
+    },
+
+    showModal(title, html) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal-overlay').style.display = 'flex';
+    },
+
+    closeModal() {
+        document.getElementById('modal-overlay').style.display = 'none';
+    },
+
+    addLog(text, type = 'normal') {
+        const d = new Date(State.timestamp);
+        const ts = `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        State.logs.unshift({ ts, text, type });
+        if (State.logs.length > 80) State.logs.pop();
+        this.renderLogs();
+    },
+
+    renderLogs() {
+        const feed = document.getElementById('log-feed');
+        feed.innerHTML = State.logs.map(l => `<div class="log-entry ${l.type}"><span class="log-time">[${l.ts}]</span>${l.text}</div>`).join('');
+    },
+
+    updateHUD() {
+        const d = new Date(State.timestamp);
+        document.getElementById('hud-time').textContent = `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        document.getElementById('hud-ap').textContent = `${State.ap}/${State.maxAp}`;
+
+        const th = document.getElementById('hud-threat');
+        th.textContent = `${State.threat}%`;
+        th.className = 'metric-val ' + (State.threat < 40 ? 'threat-low' : State.threat < 75 ? 'threat-med' : 'threat-high');
+
+        const lk = document.getElementById('hud-leak');
+        lk.textContent = State.leakRisk < 25 ? `ЧИСТ (${State.leakRisk}%)` : State.leakRisk < 60 ? `РИСК (${State.leakRisk}%)` : `УТЕЧКА (${State.leakRisk}%)`;
+        lk.className = 'metric-val ' + (State.leakRisk < 25 ? 'threat-low' : State.leakRisk < 60 ? 'threat-med' : 'threat-high');
+
+        const acts = { 1: 'АКТ I: ПЕРВЫЙ УДАР', 2: 'АКТ II: СПЯЩАЯ СЕТЬ', 3: 'АКТ III: ОХОТА НА КРОТА', 4: 'АКТ IV: ПЕРЕХВАТ' };
+        document.getElementById('act-indicator').textContent = acts[State.act] || 'ОПЕРАЦИЯ';
+    }
+};
+const MAP_TOWERS = [
+    { id: 'bs_1', name: 'БС-042 (Сев. Промзона)', x: 240, y: 120, r: 130 },
+    { id: 'bs_2', name: 'БС-108 (Юж. Вокзал)', x: 480, y: 290, r: 145 },
+    { id: 'bs_3', name: 'БС-215 (Пос. Заречный)', x: 640, y: 150, r: 135 },
+    { id: 'bs_4', name: 'БС-309 (Трасса М-5)', x: 180, y: 340, r: 150 },
+    { id: 'bs_5', name: 'БС-411 (Центр / Рынок)', x: 410, y: 185, r: 115 }
+];
+
+const LOCATIONS = {
+    loc_hq: { id: 'loc_hq', name: 'УФСБ (Оперативный штаб)', type: 'ШТАБ', x: 380, y: 210, desc: 'Здание управления. Сюда доставляются задержанные и улики. Внимание: возможна утечка информации.', canSurv: false },
+    loc_rail: { id: 'loc_rail', name: 'Перегон 42-й км (Место подрыва)', type: 'ЧП', x: 160, y: 95, desc: 'Участок Транссиба. 14.10 в 03:15 сработало СВУ под грузовым составом. Работает следственная группа.', canSurv: false },
+    loc_depot: { id: 'loc_depot', name: 'Овощебаза «Северная»', type: 'ОБЪЕКТ', x: 270, y: 145, desc: 'Крупный логистический узел. По оперативным данным, через него идет легализация грузов и транспорта.', canSurv: true, survReward: { ev: 'ev_gazel', log: 'НН на овощебазе зафиксировало белую ГАЗель без номеров, выгружавшую мешки с селитрой в бокс №14.' } },
+    loc_mosque_old: { id: 'loc_mosque_old', name: 'Молельный дом на Кирова', type: 'АДРЕС', x: 430, y: 170, desc: 'Неофициальная точка сбора. Зафиксированы контакты приезжих из сопредельных республик.', canSurv: true, survReward: { ev: 'ev_courier', sus: 'sus_kamil', log: 'Наружка установила связного — Камиль Рустамов, 1984 г.р., ранее судим за незаконный оборот оружия.' } },
+    loc_garage: { id: 'loc_garage', name: 'ГСК «Мотор-2» (Бокс 88)', type: 'СХРОН', x: 510, y: 310, desc: 'Вычислено по пеленгу БС-108. Заброшенный гаражный кооператив у южной сортировочной горки.', canSurv: true, survReward: { ev: 'ev_chem', log: 'Скрытая камера у ГСК зафиксировала, как двое мужчин заносили в бокс №88 канистры и пластиковые бочки.' } },
+    loc_cottage: { id: 'loc_cottage', name: 'Пос. Заречный, ул. Лесная 19', type: 'БАЗА', x: 660, y: 135, desc: 'Частный кирпичный дом за высоким забором. Арендован по поддельному паспорту 2 месяца назад.', canSurv: true, survReward: { ev: 'ev_amir_sight', sus: 'sus_amir', log: 'Объект «Амир» (Исаев Р.М.) замечен во дворе дома в Заречном. Охрана вооружена.' } },
+    loc_substation: { id: 'loc_substation', name: 'ПС-500 кВ «Уральская»', type: 'ЦЕЛЬ', x: 140, y: 330, desc: 'Магистральная электроподстанция, питающая оборонный завод и половину города. Вероятная цель диверсии.', canSurv: true, survReward: { ev: 'ev_recon_photo', log: 'Группа НН задержала подозрительного субъекта, проводившего фотосъемку периметра подстанции.' } },
+    loc_sauna: { id: 'loc_sauna', name: 'Банный комплекс «Оазис»', type: 'КОНТАКТ', x: 570, y: 240, desc: 'Место неформальных встреч местных коммерсантов и силовиков. Засветилось в биллинге штабного телефона.', canSurv: true, survReward: { ev: 'ev_mole_meet', sus: 'sus_mayor', log: 'Сенсация: зафиксирована встреча майора ОУР Ковалева с курьером боевиков в VIP-зале комплекса!' } }
+};
+
+const TRIANGULATION_TARGETS = [
+    { id: 'tri_1', code: 'IMEI-35489201944 (Трубка подрывника)', towers: ['bs_1', 'bs_5'], unlockLoc: 'loc_mosque_old', ev: 'ev_billing1', desc: 'Абонент выходил на связь за 10 минут до подрыва на 42-м км. Пересечение секторов БС-042 и БС-411.' },
+    { id: 'tri_2', code: 'IMEI-35910448211 (Разовый номер «Хасана»)', towers: ['bs_2', 'bs_5'], unlockLoc: 'loc_garage', ev: 'ev_billing2', desc: 'Короткий звонок длительностью 14 секунд. Сигнал зафиксирован в южном секторе города.' },
+    { id: 'tri_3', code: 'IMEI-35200198374 (Спутник / Резерв Амира)', towers: ['bs_3'], unlockLoc: 'loc_cottage', ev: 'ev_sat_ping', desc: 'Технический пинг SIM-карты роуминга при включении аппарата в районе Заречного.' },
+    { id: 'tri_4', code: 'IMEI-35884120095 (Утечка из штаба)', towers: ['bs_2', 'bs_3'], unlockLoc: 'loc_sauna', ev: 'ev_staff_ping', desc: 'Запрос по закрытой базе «Розыск-Магистраль» совпал с выходом на левый номер в районе объездной.' }
+];
+
+const MapSystem = {
+    selectedLoc: 'loc_rail',
+    activeTower: null,
+
+    render(container) {
+        container.innerHTML = '';
+        const topRow = document.createElement('div');
+        topRow.className = 'grid-2';
+        topRow.style.gridTemplateColumns = '2.1fr 1fr';
+
+        const mapCard = document.createElement('div');
+        mapCard.className = 'card';
+        mapCard.innerHTML = '<div class="card-title"><span>ОПЕРАТИВНАЯ КАРТА РЕГИОНА (М 1:50000)</span><span class="tag amber">СЕТЬ БС АКТИВНА</span></div>';
+        
+        const canvas = document.createElement('canvas');
+        canvas.id = 'tac-map';
+        canvas.width = 760;
+        canvas.height = 420;
+        canvas.style.width = '100%';
+        canvas.style.background = '#070a0d';
+        canvas.style.border = '1px solid #2a3644';
+        canvas.style.cursor = 'crosshair';
+        canvas.onclick = (e) => this.handleCanvasClick(e, canvas);
+        mapCard.appendChild(canvas);
+
+        const legend = document.createElement('div');
+        legend.style.marginTop = '8px';
+        legend.style.fontSize = '0.78rem';
+        legend.style.color = '#7a8999';
+        legend.innerHTML = 'Кликните по объекту на карте для просмотра сводки и выставления наружного наблюдения (НН). Синие круги — зоны покрытия базовых станций (БС).';
+        mapCard.appendChild(legend);
+
+        const sideCol = document.createElement('div');
+        const infoCard = document.createElement('div');
+        infoCard.className = 'card';
+        infoCard.id = 'map-loc-details';
+        sideCol.appendChild(infoCard);
+
+        const triCard = document.createElement('div');
+        triCard.className = 'card';
+        triCard.id = 'map-tri-panel';
+        sideCol.appendChild(triCard);
+
+        topRow.appendChild(mapCard);
+        topRow.appendChild(sideCol);
+        container.appendChild(topRow);
+
+        this.drawMap();
+        this.renderDetails();
+        this.renderTriangulation();
+    },
+
+    drawMap() {
+        const c = document.getElementById('tac-map');
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+
+        // Координатная сетка
+        ctx.strokeStyle = '#131b24';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
+        for (let y = 0; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
+
+        // Река
+        ctx.strokeStyle = '#152c42';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(560, 0);
+        ctx.bezierCurveTo(530, 150, 610, 260, 520, 420);
+        ctx.stroke();
+
+        // ЖД магистраль
+        ctx.strokeStyle = '#474f59';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(0, 70);
+        ctx.lineTo(350, 130);
+        ctx.lineTo(500, 310);
+        ctx.lineTo(760, 360);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Автотрассы
+        ctx.strokeStyle = '#2d3742';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(80, 420);
+        ctx.lineTo(380, 210);
+        ctx.lineTo(720, 110);
+        ctx.stroke();
+
+        // Базовые станции (БС)
+        MAP_TOWERS.forEach(t => {
+            const isSel = this.activeTower === t.id;
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+            ctx.fillStyle = isSel ? 'rgba(56, 139, 253, 0.14)' : 'rgba(56, 139, 253, 0.03)';
+            ctx.fill();
+            ctx.strokeStyle = isSel ? '#388bfd' : '#1d324d';
+            ctx.lineWidth = isSel ? 2 : 1;
+            ctx.stroke();
+
+            ctx.fillStyle = '#388bfd';
+            ctx.fillRect(t.x - 3, t.y - 3, 6, 6);
+            ctx.font = '10px Courier New';
+            ctx.fillText(t.name, t.x + 6, t.y - 4);
+        });
+
+        // Открытые локации
+        State.discoveredLocs.forEach(id => {
+            const loc = LOCATIONS[id];
+            if (!loc) return;
+            const isSel = this.selectedLoc === id;
+            const hasSurv = State.surveillance.includes(id);
+
+            if (hasSurv) {
+                ctx.beginPath();
+                ctx.arc(loc.x, loc.y, 16, 0, Math.PI * 2);
+                ctx.strokeStyle = '#2ea043';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            ctx.arc(loc.x, loc.y, isSel ? 8 : 6, 0, Math.PI * 2);
+            ctx.fillStyle = loc.type === 'ЧП' ? '#da3633' : loc.type === 'ШТАБ' ? '#388bfd' : '#d29922';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = isSel ? 2 : 1;
+            ctx.stroke();
+
+            ctx.fillStyle = isSel ? '#ffffff' : '#b8c4d0';
+            ctx.font = isSel ? 'bold 11px Segoe UI' : '11px Segoe UI';
+            ctx.fillText(loc.name, loc.x + 11, loc.y + 4);
+        });
+    },
+
+    handleCanvasClick(e, canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const mx = (e.clientX - rect.left) * scaleX;
+        const my = (e.clientY - rect.top) * scaleY;
+
+        let found = null;
+        State.discoveredLocs.forEach(id => {
+            const loc = LOCATIONS[id];
+            if (loc && Math.hypot(loc.x - mx, loc.y - my) < 18) found = id;
+        });
+
+        if (found) {
+            this.selectedLoc = found;
+            this.drawMap();
+            this.renderDetails();
+        }
+    },
+
+    renderDetails() {
+        const box = document.getElementById('map-loc-details');
+        if (!box) return;
+        const loc = LOCATIONS[this.selectedLoc];
+        if (!loc) return;
+
+        const hasSurv = State.surveillance.includes(loc.id);
+    el(tag, cls, text, parent) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        if (parent) parent.appendChild(node);
+        return node;
+    },
+
+    renderDetails() {
+        const box = document.getElementById('map-loc-details');
+        if (!box) return;
+        box.innerHTML = '';
+        const loc = LOCATIONS[this.selectedLoc];
+        if (!loc) return;
+
+        const titleRow = this.el('div', 'card-title', '', box);
+        this.el('span', '', loc.name, titleRow);
+        this.el('span', 'tag amber', loc.type, titleRow);
+
+        const desc = this.el('div', '', loc.desc, box);
+        desc.style.fontSize = '0.85rem';
+        desc.style.marginBottom = '10px';
+        desc.style.lineHeight = '1.4';
+
+        const hasSurv = State.surveillance.includes(loc.id);
+        if (loc.canSurv) {
+            if (hasSurv) {
+                this.el('div', 'tag green', 'НАРУЖНОЕ НАБЛЮДЕНИЕ (7-Й ОТДЕЛ) АКТИВНО', box);
+            } else {
+                UI.makeBtn(box, 'ВЫСТАВИТЬ НАРУЖКУ (2 ОР)', 'btn btn-blue', () => Engine.deploySurveillance(loc.id));
+            }
+        }
+    },
+
+    renderTriangulation() {
+        const box = document.getElementById('map-tri-panel');
+        if (!box) return;
+        box.innerHTML = '';
+        this.el('div', 'card-title', 'ПЕЛЕНГАЦИЯ ПО ВЫШКАМ БС', box);
+
+        const available = TRIANGULATION_TARGETS.filter(t => {
+            if (t.id === 'tri_1') return true;
+            if (t.id === 'tri_2') return State.analyzedEvidence.includes('ev_rail') || State.decryptedSorm.includes('sorm_01');
+            if (t.id === 'tri_3') return State.act >= 2;
+            if (t.id === 'tri_4') return State.act >= 3;
+            return false;
+        });
+
+        available.forEach(t => {
+            const done = State.triangulated.includes(t.id);
+            const row = this.el('div', '', '', box);
+            row.style.borderBottom = '1px solid #2a3644';
+            row.style.padding = '8px 0';
+            row.style.fontSize = '0.8rem';
+
+            const head = this.el('div', '', t.code, row);
+            head.style.color = '#fff';
+            head.style.fontWeight = 'bold';
+
+            const sub = this.el('div', '', t.desc, row);
+            sub.style.color = '#7a8999';
+            sub.style.margin = '4px 0';
+
+            UI.makeBtn(row, 'ПОДСВЕТИТЬ БС', 'btn', () => {
+                this.activeTower = this.activeTower === t.towers ? null : t.towers;
+                this.drawMap();
+            });
+
+            if (done) {
+                this.el('span', 'tag green', 'КВАДРАТ УСТАНОВЛЕН', row);
+            } else {
+                UI.makeBtn(row, 'ЗАПРОС БИЛЛИНГА (2 ОР)', 'btn btn-green', () => Engine.runTriangulation(t.id));
+            }
+        });
+    }
+};
+const EVIDENCE_DB = {
+    ev_init: {
+        id: 'ev_init', title: 'Спецсообщение дежурного по УФСБ №412', cat: 'ДОКУМЕНТ',
+        desc: '14.10.2010 в 03:15 на 42-м км перегона произошел подрыв железнодорожного полотна перед грузовым составом №2408. Пострадавших нет, движение остановлено на 6 часов. Почерк указывает на работу подготовленной диверсионной группы.',
+        canAnalyze: false
+    },
+    ev_rail: {
+        id: 'ev_rail', title: 'Фрагменты СВУ и микрочастицы грунта', cat: 'ВЕЩДОК',
+        desc: 'Собрано взрывотехниками на месте подрыва: оплавленная микросхема мобильного телефона Nokia 1100, остатки пластита и следы аммиачной селитры.',
+        canAnalyze: true, cost: 2,
+        analysisResult: 'ЭКСПЕРТИЗА ЭКЦ: Взрывчатка кустарного производства (смесь селитры и алюминиевой пудры) с детонатором на базе армейского КД-8. На корпусе Nokia обнаружен частичный отпечаток пальца и следы дизельного топлива с примесью прелой луковой шелухи.'
+    },
+    ev_billing1: {
+        id: 'ev_billing1', title: 'Детализация звонков IMEI-35489201944', cat: 'БИЛЛИНГ',
+        desc: 'Аппарат-детонатор перед закладкой регистрировался в секторе Центрального рынка (БС-411) и Северной промзоны (БС-042).',
+        canAnalyze: false
+    },
+    ev_gazel: {
+        id: 'ev_gazel', title: 'Оперативная съемка с овощебазы «Северная»', cat: 'ФОТО/ВИДЕО',
+        desc: 'Наружное наблюдение зафиксировало разгрузку 12 мешков аммиачной селитры в бокс №14, арендованный на ИП «Садыков».',
+        canAnalyze: true, cost: 2,
+        analysisResult: 'ПРОВЕРКА ПО БАЗЕ ФНС: ИП «Садыков» оформлено по утерянному паспорту пенсионера из Челябинской области. Водитель ГАЗели попал в объектив камеры на въезде — установлена личность: Асланбеков Тимур (ранее проходил по делу о финансировании бандподполья).'
+    },
+    ev_courier: {
+        id: 'ev_courier', title: 'Агентурная сводка по молельному дому', cat: 'АГЕНТУРА',
+        desc: 'Установлен связной ячейки — Камиль Рустамов. Передает свертки и сим-карты приезжим лицам.',
+        canAnalyze: false
+    },
+    ev_billing2: {
+        id: 'ev_billing2', title: 'Пеленг разового номера «Хасана»', cat: 'БИЛЛИНГ',
+        desc: 'Короткий вызов запеленгован в районе заброшенного ГСК «Мотор-2» у южной сортировочной горки.',
+        canAnalyze: false
+    },
+    ev_chem: {
+        id: 'ev_chem', title: 'Пробы воздуха и смывы у бокса №88 (ГСК)', cat: 'ХИМ. АНАЛИЗ',
+        desc: 'Скрытая группа взяла пробы с вентиляции гаражного бокса №88.',
+        canAnalyze: true, cost: 3,
+        analysisResult: 'ХИМЭКСПЕРТИЗА: Выявлены пары ацетона, перекиси водорода и серной кислоты. В боксе №88 оборудована подпольная лаборатория по синтезу триперекиси ацетона (ТА) для новых терактов!'
+    },
+    ev_sat_ping: {
+        id: 'ev_sat_ping', title: 'Технический перехват роуминг-SIM', cat: 'СОРМ',
+        desc: 'Резервный аппарат лидера ячейки кратковременно вышел в сеть в поселке Заречный.',
+        canAnalyze: false
+    },
+    ev_amir_sight: {
+        id: 'ev_amir_sight', title: 'Фотофиксация объекта в пос. Заречный', cat: 'ФОТО/ВИДЕО',
+        desc: 'С телеобъектива зафиксирован мужчина с характерным шрамом на левой щеке во дворе дома по ул. Лесная, 19.',
+        canAnalyze: true, cost: 2,
+        analysisResult: 'ПОРТРЕТНАЯ ЭКСПЕРТИЗА: Совпадение 98.4% с находящимся в федеральном розыске Русланом Исаевым (позывной «Амир»), прошедшим минно-взрывную подготовку в лагерях боевиков в 2006–2008 гг.'
+    },
+    ev_recon_photo: {
+        id: 'ev_recon_photo', title: 'Флеш-карта задержанного разведчика', cat: 'ВЕЩДОК',
+        desc: 'Изъято при попытке фотосъемки периметра ПС-500 кВ «Уральская».',
+        canAnalyze: true, cost: 2,
+        analysisResult: 'ВОССТАНОВЛЕНИЕ ФАЙЛОВ: На карте обнаружены схемы подходов к трансформаторам ПС-500 кВ и текстовый файл с датой: «20.10 — ВТОРАЯ ФАЗА. ОДНОВРЕМЕННЫЙ УДАР».'
+    },
+    ev_staff_ping: {
+        id: 'ev_staff_ping', title: 'Лог-файл доступа к базе «Розыск-Магистраль»', cat: 'СБ / АУДИТ',
+        desc: 'В 02:40 ночи кто-то с учетной записи оперативного отдела проверял ориентировки на ГАЗель и Рустамова, после чего позвонил на левый номер.',
+        canAnalyze: true, cost: 3,
+        analysisResult: 'АУДИТ УСБ: Запрос выполнен с терминала №4 (кабинет старшего оперуполномоченного ОУР майора Ковалева В.И.). В момент запроса Ковалев находился на дежурстве один.'
+    },
+    ev_mole_meet: {
+        id: 'ev_mole_meet', title: 'Оперативная запись из банного комплекса «Оазис»', cat: 'ФОТО/ВИДЕО',
+        desc: 'Фиксация передачи конверта с деньгами и флеш-накопителя майору Ковалеву от представителя ячейки.',
+        canAnalyze: false
+    },
+    ev_harddrive: {
+        id: 'ev_harddrive', title: 'Ноутбук из лаборатории в ГСК «Мотор-2»', cat: 'ВЕЩДОК',
+        desc: 'Изъят при штурме гаражного бокса №88. Жесткий диск зашифрован программой TrueCrypt.',
+        canAnalyze: true, cost: 3,
+        analysisResult: 'ДЕШИФРОВКА УСТМ: Вскрыт скрытый том. Обнаружен полный список смертников и координаты финального сбора группы перед атакой на ТЭЦ и подстанцию!'
+    }
+};
+
+const SUSPECTS_DB = {
+    sus_anon1: {
+        id: 'sus_anon1', name: 'Неустановленный подрывник («Хромой»)', role: 'Исполнитель подрыва на 42-м км',
+        status: 'В РОЗЫСКЕ', photo: 'ФОТОРОБОТ №14',
+        desc: 'Мужчина 28–32 лет, прихрамывает на правую ногу. По камерам вокзала прибыл в регион за 5 дней до диверсии.',
+        canDetain: false
+    },
+    sus_kamil: {
+        id: 'sus_kamil', name: 'Рустамов Камиль Анварович, 1984 г.р.', role: 'Связной и снабженец ячейки',
+        status: 'УСТАНОВЛЕН', photo: 'ДОСЬЕ МВД №8821',
+        desc: 'Уроженец Ср. Азии, гражданин РФ с 2005 г. Работает экспедитором на рынке. Обеспечивает ячейку сим-картами и транспортом.',
+        canDetain: true, detainCost: 3, raidId: 'raid_kamil'
+    },
+    sus_timur: {
+        id: 'sus_timur', name: 'Асланбеков Тимур Мусаевич, 1981 г.р.', role: 'Водитель / Перевозчик ВВ',
+        status: 'УСТАНОВЛЕН', photo: 'ДОСЬЕ ФСБ №1094',
+        desc: 'Бывший автомеханик. Перевозил компоненты взрывчатки на белой ГАЗели через овощебазу «Северная».',
+        canDetain: true, detainCost: 3, raidId: 'raid_depot'
+    },
+    sus_amir: {
+        id: 'sus_amir', name: 'Исаев Руслан Магомедович («Амир»), 1978 г.р.', role: 'Главарь ДРГ / Взрывотехник',
+        status: 'ОСОБО ОПАСЕН', photo: 'ФЕД. РОЗЫСК №04',
+        desc: 'Кадровый боевик. Прошел диверсионную подготовку за рубежом. Лично планирует теракты на критической инфраструктуре.',
+        canDetain: true, detainCost: 5, raidId: 'raid_cottage'
+    },
+    sus_mayor: {
+        id: 'sus_mayor', name: 'Ковалев Виктор Иванович, майор полиции', role: 'Информатор («Крот») в штабе',
+        status: 'ПОДОЗРЕВАЕМЫЙ', photo: 'ЛИЧНОЕ ДЕЛО №441',
+        desc: 'Старший оперуполномоченный ОУР. Имеет крупные карточные долги. Сливает боевикам маршруты патрулей и планы засад.',
+        canDetain: true, detainCost: 3, raidId: 'raid_mole'
+    }
+};
+
+const EvidenceSystem = {
+    el(tag, cls, text, parent) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        if (parent) parent.appendChild(node);
+        return node;
+    },
+
+    render(container) {
+        container.innerHTML = '';
+        const grid = this.el('div', 'grid-2', '', container);
+
+        const evCol = this.el('div', '', '', grid);
+        this.el('div', 'panel-header', 'ВЕЩЕСТВЕННЫЕ ДОКАЗАТЕЛЬСТВА И ДОКУМЕНТЫ', evCol);
+        const evList = this.el('div', '', '', evCol);
+        evList.style.marginTop = '10px';
+
+        State.unlockedEvidence.forEach(id => {
+            const ev = EVIDENCE_DB[id];
+            if (!ev) return;
+            const isAnalyzed = State.analyzedEvidence.includes(id);
+
+            const card = this.el('div', 'card', '', evList);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', ev.title, head);
+            this.el('span', isAnalyzed ? 'tag green' : 'tag amber', isAnalyzed ? 'ИЗУЧЕНО' : ev.cat, head);
+
+            const desc = this.el('div', '', ev.desc, card);
+            desc.style.fontSize = '0.84rem';
+            desc.style.lineHeight = '1.45';
+            desc.style.marginBottom = '8px';
+
+            if (ev.canAnalyze) {
+                if (isAnalyzed) {
+                    const res = this.el('div', '', ev.analysisResult, card);
+                    res.style.background = '#0c131a';
+                    res.style.borderLeft = '3px solid #2ea043';
+                    res.style.padding = '8px';
+                    res.style.fontSize = '0.82rem';
+                    res.style.color = '#99ffbb';
+                } else {
+                    UI.makeBtn(card, `НАЗНАЧИТЬ ЭКСПЕРТИЗУ (${ev.cost} ОР)`, 'btn btn-blue', () => Engine.analyzeEvidence(id));
+                }
+            }
+        });
+
+        const susCol = this.el('div', '', '', grid);
+        this.el('div', 'panel-header', 'ФИГУРАНТЫ ОПЕРАТИВНОЙ РАЗРАБОТКИ', susCol);
+        const susList = this.el('div', '', '', susCol);
+        susList.style.marginTop = '10px';
+
+        State.unlockedSuspects.forEach(id => {
+            const sus = SUSPECTS_DB[id];
+            if (!sus) return;
+            const isDetained = State.detainedSuspects.includes(id);
+
+            const card = this.el('div', 'card', '', susList);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', sus.name, head);
+            this.el('span', isDetained ? 'tag green' : 'tag red', isDetained ? 'В ИВС' : sus.status, head);
+
+            const role = this.el('div', '', `Роль: ${sus.role} | Архив: ${sus.photo}`, card);
+            role.style.fontSize = '0.78rem';
+            role.style.color = '#d29922';
+            role.style.marginBottom = '6px';
+
+            const desc = this.el('div', '', sus.desc, card);
+            desc.style.fontSize = '0.84rem';
+            desc.style.lineHeight = '1.45';
+            desc.style.marginBottom = '8px';
+
+            if (sus.canDetain && !isDetained) {
+                UI.makeBtn(card, 'К ПЛАНИРОВАНИЮ ЗАХВАТА', 'btn btn-red', () => {
+                    UI.switchTab('tab-raids', document.querySelector('.nav-btn[data-tab="tab-raids"]'));
+                });
+            } else if (isDetained) {
+                UI.makeBtn(card, 'В ДОПРОСНУЮ (ИВС)', 'btn btn-green', () => {
+                    UI.switchTab('tab-interrogation', document.querySelector('.nav-btn[data-tab="tab-interrogation"]'));
+                });
+            }
+        });
+    }
+};
+const SORM_DB = {
+    sorm_01: {
+        id: 'sorm_01', title: 'Перехват GSM-канала №104 (14.10 03:02)',
+        cipher: '«Свадьба на 42-м столбе прошла громко. Гости разъехались, везу оставшиеся яблоки на старую мельницу к Хасану. Ждем указаний от Старшего.»',
+        hint: 'Словарь сленга ДРГ: «яблоки» — взрывчатка; «старая мельница» — промзона у южного вокзала (ГСК).',
+        cost: 2,
+        decoded: 'РАСШИФРОВКА УСТМ: Подтверждена закладка СВУ на 42-м км. Остатки взрывчатки перевезены на конспиративный склад («старая мельница» — предположительно ГСК в районе Южного вокзала). Упоминается координатор — «Хасан».',
+        unlocks: { loc: 'loc_garage', tri: 'tri_2' }
+    },
+    sorm_02: {
+        id: 'sorm_02', title: 'Пейджинговый / SMS-сброс на одноразовый номер',
+        cipher: '04-19-12-01 // ГРУЗ-500 // 20.10 // 04:00 // СВЕТ-ВЫКЛ',
+        hint: 'Цифровой код соответствует координатам и времени следующей атаки. «СВЕТ-ВЫКЛ» — объект энергетики.',
+        cost: 3,
+        decoded: 'РАСШИФРОВКА: На 20 октября в 04:00 запланирована диверсия на объекте энергоснабжения (ПС-500 кВ «Уральская») с целью обесточить оборонный сектор перед основной атакой.',
+        unlocks: { loc: 'loc_substation', act: 2 }
+    },
+    sorm_03: {
+        id: 'sorm_03', title: 'Шифрограмма через интернет-кафе (ICQ-шлюз)',
+        cipher: '«Брат в погонах предупредил: северный амбар под колпаком, туда не соваться. Меняем точку сбора на лесную заимку за рекой.»',
+        hint: '«Брат в погонах» указывает на действующего сотрудника правоохранительных органов, сливающего данные из штаба.',
+        cost: 3,
+        decoded: 'ТРЕВОГА КОНТРРАЗВЕДКИ: В штабе действует информатор («крот»)! Боевики знают о наблюдении за овощебазой и ушли на запасную базу в поселок Заречный («лесная заимка за рекой»).',
+        unlocks: { loc: 'loc_cottage', act: 3, leakBump: 35 }
+    },
+    sorm_04: {
+        id: 'sorm_04', title: 'Перехват спутникового терминала Thuraya',
+        cipher: '«Три шахида готовы. Выход на рассвете с лесной базы. Первый — ТЭЦ-2, второй — вокзал, третий — управление. Амир ведет группу лично.»',
+        hint: 'Финальный приказ на проведение серии терактов.',
+        cost: 4,
+        decoded: 'КРИТИЧЕСКАЯ УГРОЗА: Группа смертников во главе с «Амиром» (Р. Исаевым) готовится к выходу из пос. Заречный (ул. Лесная, 19). Требуется немедленный штурм базы силами ЦСН!',
+        unlocks: { act: 4 }
+    }
+};
+
+const DEDUCTION_LINKS = [
+    {
+        id: 'link_1', title: 'Связь: Экспертиза СВУ + Овощебаза «Северная»',
+        reqEv: ['ev_rail', 'ev_gazel'], reqAnalyzed: ['ev_rail', 'ev_gazel'],
+        rewardText: 'ВЫВОД: Следы луковой шелухи и селитры на СВУ доказывают, что взрывчатку собирали из компонентов, завезенных Тимуром Асланбековым на овощебазу. Открыт ордер на задержание Асланбекова!',
+        unlockSus: 'sus_timur', threatDrop: 10
+    },
+    {
+        id: 'link_2', title: 'Связь: Лаборатория в ГСК + Флешка разведчика',
+        reqEv: ['ev_chem', 'ev_recon_photo'], reqAnalyzed: ['ev_chem', 'ev_recon_photo'],
+        rewardText: 'ВЫВОД: Мощность синтезируемой в ГСК взрывчатки рассчитана на уничтожение трансформаторов ПС-500 кВ «Уральская» 20 октября. Необходим срочный захват лаборатории!',
+        unlockRaid: 'raid_garage', threatDrop: 15
+    },
+    {
+        id: 'link_3', title: 'Связь: Лог базы «Розыск» + Видео из бани «Оазис»',
+        reqEv: ['ev_staff_ping', 'ev_mole_meet'], reqAnalyzed: ['ev_staff_ping'],
+        rewardText: 'ВЫВОД: Доказана госизмена майора ОУР Ковалева В.И. Он передавал боевикам данные СОРМ и графики НН. Разрешен немедленный арест «крота» силами УСБ!',
+        unlockSus: 'sus_mayor', leakDrop: 50
+    }
+];
+
+const SormAndBoard = {
+    el(tag, cls, text, parent) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        if (parent) parent.appendChild(node);
+        return node;
+    },
+
+    renderSorm(container) {
+        container.innerHTML = '';
+        this.el('div', 'panel-header', 'ЦЕНТР РАДИОЭЛЕКТРОННОЙ РАЗВЕДКИ И СОРМ-2', container);
+        const list = this.el('div', '', '', container);
+        list.style.marginTop = '12px';
+
+        State.unlockedSorm.forEach(id => {
+            const s = SORM_DB[id];
+            if (!s) return;
+            const isDec = State.decryptedSorm.includes(id);
+
+            const card = this.el('div', 'card', '', list);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', s.title, head);
+            this.el('span', isDec ? 'tag green' : 'tag red', isDec ? 'РАСШИФРОВАНО' : 'ШИФР / СЛЕНГ', head);
+
+            this.el('div', 'cipher-box', s.cipher, card);
+
+            if (isDec) {
+                const res = this.el('div', '', s.decoded, card);
+                res.style.color = '#99ffbb';
+                res.style.fontSize = '0.86rem';
+                res.style.lineHeight = '1.45';
+            } else {
+                const hint = this.el('div', '', 'Примечание аналитика: ' + s.hint, card);
+                hint.style.fontSize = '0.8rem';
+                hint.style.color = '#7a8999';
+                hint.style.marginBottom = '8px';
+                UI.makeBtn(card, `ДЕШИФРОВАТЬ КАНАЛ (${s.cost} ОР)`, 'btn btn-blue', () => Engine.decryptSorm(id));
+            }
+        });
+    },
+
+    renderBoard(container) {
+        container.innerHTML = '';
+        this.el('div', 'panel-header', 'АНАЛИТИЧЕСКАЯ ДОСКА СОПОСТАВЛЕНИЯ УЛИК', container);
+        const list = this.el('div', '', '', container);
+        list.style.marginTop = '12px';
+
+        DEDUCTION_LINKS.forEach(lk => {
+            const isDone = State.linkedClues.includes(lk.id);
+            const hasAllEv = lk.reqEv.every(e => State.unlockedEvidence.includes(e));
+            const hasAllAn = lk.reqAnalyzed.every(e => State.analyzedEvidence.includes(e));
+
+            const card = this.el('div', 'card', '', list);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', lk.title, head);
+            this.el('span', isDone ? 'tag green' : (hasAllEv && hasAllAn ? 'tag amber' : 'tag'), isDone ? 'ДОКАЗАНО' : 'АНАЛИЗ', head);
+
+            const reqNames = lk.reqEv.map(e => EVIDENCE_DB[e] ? EVIDENCE_DB[e].title : e).join(' + ');
+            const reqBox = this.el('div', '', 'Требуемые изученные улики: ' + reqNames, card);
+            reqBox.style.fontSize = '0.82rem';
+            reqBox.style.color = '#7a8999';
+            reqBox.style.marginBottom = '8px';
+
+            if (isDone) {
+                const out = this.el('div', '', lk.rewardText, card);
+                out.style.color = '#99ffbb';
+                out.style.fontSize = '0.86rem';
+            } else if (hasAllEv && hasAllAn) {
+                UI.makeBtn(card, 'СФОРМИРОВАТЬ ОПЕРАТИВНЫЙ ВЫВОД (1 ОР)', 'btn btn-green', () => Engine.linkClue(lk.id));
+            } else {
+                this.el('div', 'tag red', 'НЕДОСТАТОЧНО ДАННЫХ ИЛИ НЕ ПРОВЕДЕНА ЭКСПЕРТИЗА', card);
+            }
+        });
+    }
+};
+const INTERROGATIONS_DB = {
+    sus_kamil: {
+        intro: 'Камиль Рустамов держится настороженно, твердит, что просто возил фрукты и телефоны на продажу.',
+        options: [
+            { label: 'Жесткий прессинг (Угроза ст. 205 УК РФ)', reqEv: null, cost: 2, failRisk: 0.4,
+              successText: 'Рустамов сломался: признался, что передавал разовые сим-карты человеку по кличке «Хасан», и выдал частоту их пейджингового канала!',
+              failText: 'Рустамов ушел в глухой отказ и потребовал адвоката. Потеряно время.', reward: { sorm: 'sorm_02', threatDrop: 5 } },
+            { label: 'Предъявить биллинг и фото с молельного дома', reqEv: 'ev_courier', cost: 1, failRisk: 0,
+              successText: 'Прижатый фактами Рустамов дал полные показания на координатора «Хасана» и сдал канал связи группы!',
+              reward: { sorm: 'sorm_02', threatDrop: 8 } }
+        ]
+    },
+    sus_timur: {
+        intro: 'Тимур Асланбеков молчит, смотрит в пол. На костяшках пальцев ссадины и следы технических масел.',
+        options: [
+            { label: 'Предъявить экспертизу селитры и съемку с базы', reqEv: 'ev_gazel', cost: 2, failRisk: 0,
+              successText: 'Асланбеков понял, что запираться бесполезно: он подтвердил, что возил компоненты в ГСК «Мотор-2» и сообщил, что у группы есть информатор в милиции!',
+              reward: { sorm: 'sorm_03', loc: 'loc_garage', threatDrop: 10 } },
+            { label: 'Сделка со следствием (смягчение срока)', reqEv: null, cost: 3, failRisk: 0.2,
+              successText: 'В обмен на статус свидетеля Асланбеков назвал адрес гаража в ГСК и предупредил об утечке данных из штаба.',
+              failText: 'Боевик не поверил гарантиям и замкнулся.', reward: { sorm: 'sorm_03', loc: 'loc_garage' } }
+        ]
+    },
+    sus_mayor: {
+        intro: 'Майор Ковалев бледен, нервно потирает запястья. Требует немедленно связать его с начальством.',
+        options: [
+            { label: 'Показать видео из бани «Оазис» и логи УСБ', reqEv: 'ev_mole_meet', cost: 1, failRisk: 0,
+              successText: 'Ковалев зарыдал и написал явку с повинной: он передал «Амиру» графики патрулей и назвал резервный спутниковый номер главаря!',
+              reward: { sorm: 'sorm_04', tri: 'tri_3', leakDrop: 100 } },
+            { label: 'Психологическое давление (офицерский суд и срок)', reqEv: 'ev_staff_ping', cost: 2, failRisk: 0.25,
+              successText: 'Ковалев сдал связного, через которого выходил на «Амира», и выдал номер его спутниковой трубки.',
+              failText: 'Ковалев пытается выкрутиться, ссылаясь на взлом своего пароля.', reward: { sorm: 'sorm_04', tri: 'tri_3', leakDrop: 80 } }
+        ]
+    },
+    sus_amir: {
+        intro: 'Руслан Исаев («Амир») взят живым. Смотрит с холодной ненавистью, но понимает, что его сеть разгромлена.',
+        options: [
+            { label: 'Допрос с предъявлением дешифрованного ноутбука', reqEv: 'ev_harddrive', cost: 2, failRisk: 0,
+              successText: 'Увидев вскрытые файлы со своего ноутбука, Исаев подтвердил координаты последнего заложенного таймера на ТЭЦ-2. Саперы успели обезвредить заряд за 12 минут до взрыва!',
+              reward: { flag: 'bomb_defused', threatDrop: 50 } }
+        ]
+    }
+};
+
+const RAIDS_DB = [
+    {
+        id: 'raid_kamil', title: 'Задержание связного К. Рустамова', targetSus: 'sus_kamil', reqSus: 'sus_kamil', cost: 3,
+        desc: 'Провести скрытый захват Рустамова при выходе из молельного дома на ул. Кирова.',
+        tactics: [
+            { name: 'Тихий захват оперативниками в штатском', leakRisk: 5, threatDrop: 5, text: 'Операция прошла без шума. Рустамов доставлен в ИВС УФСБ, при нем изъяты 4 сим-карты.' },
+            { name: 'Силовой захват группой СОБР с перекрытием улицы', leakRisk: 20, threatDrop: 5, text: 'Рустамов задержан, но шумная акция привлекла внимание наблюдателей ДРГ.' }
+        ]
+    },
+    {
+        id: 'raid_depot', title: 'Зачистка бокса №14 на овощебазе «Северная»', targetSus: 'sus_timur', reqSus: 'sus_timur', cost: 4,
+        desc: 'Задержание перевозчика Т. Асланбекова и изъятие партии аммиачной селитры.',
+        tactics: [
+            { name: 'Ночной штурм группой «Альфа» (без предупреждения)', leakRisk: 5, threatDrop: 12, text: 'Асланбеков захвачен врасплох при погрузке мешков. Изъято 400 кг селитры и детонаторы.' },
+            { name: 'Оцепление силами ППС и штурм днем', leakRisk: 30, threatDrop: 8, text: 'При появлении патрульных машин боевики открыли огонь. Асланбеков ранен и задержан, часть документов сожжена.' }
+        ]
+    },
+    {
+        id: 'raid_garage', title: 'Штурм подпольной лаборатории в ГСК «Мотор-2»', targetSus: null, reqLink: 'link_2', cost: 4,
+        desc: 'Ликвидация мастерской по синтезу взрывчатки в боксе №88. Возможен самоподрыв.',
+        tactics: [
+            { name: 'Скрытный подход снайперов и газ в вентиляцию', leakRisk: 5, threatDrop: 20, evReward: 'ev_harddrive',
+              text: 'Химик нейтрализован до того, как успел замкнуть цепь. Захвачена лаборатория и зашифрованный ноутбук ячейки!' },
+            { name: 'Таран ворот БТРом и лобовой штурм', leakRisk: 15, threatDrop: 15, evReward: 'ev_harddrive',
+              text: 'Боевик оказал сопротивление и уничтожен ответным огнем. Пожар потушен, изъяты уцелевшие носители.' }
+        ]
+    },
+    {
+        id: 'raid_mole', title: 'Арест «крота» в УВД (майор Ковалев)', targetSus: 'sus_mayor', reqSus: 'sus_mayor', cost: 3,
+        desc: 'Секретная операция УСБ ФСБ по задержанию предателя в рабочем кабинете.',
+        tactics: [
+            { name: 'Внезапный захват в кабинете с изъятием телефона', leakRisk: -50, threatDrop: 10,
+              text: 'УСБ сработало безупречно. Ковалев взят с поличным при попытке отправить SMS. Канал утечки из штаба перекрыт!' }
+        ]
+    },
+    {
+        id: 'raid_cottage', title: 'ФИНАЛЬНЫЙ ШТУРМ: База «Амира» в пос. Заречный', targetSus: 'sus_amir', reqSus: 'sus_amir', cost: 6,
+        desc: 'Решающая фаза КТО. Блокирование коттеджа по ул. Лесная, 19, где укрылись главарь ДРГ и группа смертников.',
+        tactics: [
+            { name: 'Комплексный штурм ЦСН ФСБ с бронетехникой и БПЛА', leakRisk: 0, threatDrop: 40, isFinal: true,
+              text: 'Снайперы сняли часовых, штурмовые группы вошли в дом одновременно с трех направлений. Двое смертников ликвидированы на месте, главарь «Амир» контужен и взят живым!' },
+            { name: 'Штурм малыми группами без тяжелой поддержки', leakRisk: 0, threatDrop: 25, isFinal: true,
+              text: 'Завязался тяжелый двухчасовой бой. Двое бойцов спецназа ранены, база зачищена, но часть боевиков подорвала себя.' }
+        ]
+    }
+];
+
+const TacticalSystem = {
+    el(tag, cls, text, parent) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        if (parent) parent.appendChild(node);
+        return node;
+    },
+
+    renderInterrogations(container) {
+        container.innerHTML = '';
+        this.el('div', 'panel-header', 'ИЗОЛЯТОР ВРЕМЕННОГО СОДЕРЖАНИЯ (РАБОТА С ЗАДЕРЖАННЫМИ)', container);
+        const list = this.el('div', '', '', container);
+        list.style.marginTop = '12px';
+
+        if (State.detainedSuspects.length === 0) {
+            this.el('div', 'card', 'В камерах ИВС пока никого нет. Выявите фигурантов и проведите силовое задержание.', list);
+            return;
+        }
+
+        State.detainedSuspects.forEach(susId => {
+            const sus = SUSPECTS_DB[susId];
+            const data = INTERROGATIONS_DB[susId];
+            if (!sus || !data) return;
+
+            const card = this.el('div', 'card', '', list);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', sus.name, head);
+            const done = State.interrogated[susId];
+            this.el('span', done ? 'tag green' : 'tag amber', done ? 'РАСКОЛОТ' : 'ОЖИДАЕТ ДОПРОСА', head);
+
+            const intro = this.el('div', '', data.intro, card);
+            intro.style.fontSize = '0.85rem';
+            intro.style.marginBottom = '10px';
+
+            if (done) {
+                const res = this.el('div', '', done, card);
+                res.style.color = '#99ffbb';
+                res.style.fontSize = '0.84rem';
+            } else {
+                data.options.forEach((opt, idx) => {
+                    const hasReq = !opt.reqEv || State.analyzedEvidence.includes(opt.reqEv) || State.unlockedEvidence.includes(opt.reqEv);
+                    const btnCls = hasReq ? 'btn btn-blue' : 'btn btn-disabled';
+                    const lbl = hasReq ? `${opt.label} (${opt.cost} ОР)` : `${opt.label} [ТРЕБУЕТСЯ УЛИКА]`;
+                    UI.makeBtn(card, lbl, btnCls, () => Engine.interrogate(susId, idx));
+                });
+            }
+        });
+    },
+
+    renderRaids(container) {
+        container.innerHTML = '';
+        this.el('div', 'panel-header', 'ЦЕНТР ПЛАНИРОВАНИЯ СПЕЦОПЕРАЦИЙ (ЦСН ФСБ / УСБ)', container);
+        const list = this.el('div', '', '', container);
+        list.style.marginTop = '12px';
+
+        RAIDS_DB.forEach(r => {
+            const unlocked = (r.reqSus && State.unlockedSuspects.includes(r.reqSus)) || (r.reqLink && State.linkedClues.includes(r.reqLink));
+            if (!unlocked) return;
+
+            const isDone = State.completedRaids.includes(r.id);
+            const card = this.el('div', 'card', '', list);
+            const head = this.el('div', 'card-title', '', card);
+            this.el('span', '', r.title, head);
+            this.el('span', isDone ? 'tag green' : 'tag red', isDone ? 'ПРОВЕДЕНО' : `ЦЕНА: ${r.cost} ОР`, head);
+
+            const desc = this.el('div', '', r.desc, card);
+            desc.style.fontSize = '0.85rem';
+            desc.style.marginBottom = '10px';
+
+            if (isDone) {
+                this.el('div', 'tag green', 'ОПЕРАЦИЯ ЗАВЕРШЕНА. РЕЗУЛЬТАТЫ В ЖУРНАЛЕ.', card);
+            } else {
+                r.tactics.forEach((tac, idx) => {
+                    UI.makeBtn(card, `${tac.name} (${r.cost} ОР)`, 'btn btn-red', () => Engine.executeRaid(r.id, idx));
+                });
+            }
+        });
+    }
+};
+const Engine = {
+    spendAp(cost) {
+        if (State.ap < cost) {
+            UI.showModal('НЕДОСТАТОЧНО РЕСУРСА (ОР)', 'Оперативные группы истощены. Нажмите «+2 ЧАСА» в верхней панели для ротации смен и восполнения ОР.');
+            return false;
+        }
+        State.ap -= cost;
+        UI.updateHUD();
+        return true;
+    },
+
+    advanceTime(hours) {
+        State.timestamp += hours * 3600000;
+        const regen = Math.max(1, Math.floor(hours * 1.5));
+        State.ap = Math.min(State.maxAp, State.ap + regen);
+        State.threat = Math.min(100, State.threat + Math.floor(hours * 1.5));
+        if (State.leakRisk > 30) State.threat = Math.min(100, State.threat + 3);
+
+        UI.addLog(`Смена дежурства (+${hours} ч). Восстановлено ${regen} ОР. Уровень угрозы: ${State.threat}%.`, 'info');
+
+        State.surveillance.forEach(locId => {
+            const loc = LOCATIONS[locId];
+            if (loc && loc.survReward && !State.flags['surv_done_' + locId]) {
+                State.flags['surv_done_' + locId] = true;
+                if (loc.survReward.ev && !State.unlockedEvidence.includes(loc.survReward.ev)) {
+                    State.unlockedEvidence.push(loc.survReward.ev);
+                    UI.notify('tab-evidence', '!');
+                }
+                if (loc.survReward.sus && !State.unlockedSuspects.includes(loc.survReward.sus)) {
+                    State.unlockedSuspects.push(loc.survReward.sus);
+                    UI.notify('tab-evidence', '!');
+                }
+                UI.addLog(loc.survReward.log, 'success');
+            }
+        });
+
+        this.checkProgression();
+        UI.updateHUD();
+        this.renderActiveTab();
+    },
+
+    deploySurveillance(locId) {
+        if (!this.spendAp(2)) return;
+        State.surveillance.push(locId);
+        UI.addLog(`Наружное наблюдение выставлено: ${LOCATIONS[locId].name}. Ожидайте сводку со сменой времени (+2 часа).`, 'info');
+        MapSystem.drawMap();
+        MapSystem.renderDetails();
+    },
+
+    runTriangulation(triId) {
+        const t = TRIANGULATION_TARGETS.find(x => x.id === triId);
+        if (!t || !this.spendAp(2)) return;
+        State.triangulated.push(triId);
+        if (t.unlockLoc && !State.discoveredLocs.includes(t.unlockLoc)) {
+            State.discoveredLocs.push(t.unlockLoc);
+            UI.addLog(`ПЕЛЕНГ УСПЕШЕН: На карту нанесен новый объект — ${LOCATIONS[t.unlockLoc].name}.`, 'success');
+        }
+        if (t.ev && !State.unlockedEvidence.includes(t.ev)) {
+            State.unlockedEvidence.push(t.ev);
+            UI.notify('tab-evidence', '!');
+        }
+        MapSystem.drawMap();
+        MapSystem.renderTriangulation();
+    },
+
+    analyzeEvidence(evId) {
+        const ev = EVIDENCE_DB[evId];
+        if (!ev || !this.spendAp(ev.cost)) return;
+        State.analyzedEvidence.push(evId);
+        UI.addLog(`Завершена экспертиза: ${ev.title}. Выводы приобщены к делу.`, 'success');
+        if (evId === 'ev_gazel' && !State.unlockedEvidence.includes('ev_staff_ping')) {
+            State.unlockedEvidence.push('ev_staff_ping');
+            UI.addLog('ВНИМАНИЕ УСБ: Зафиксирован несанкционированный запрос в базу по делу ГАЗели!', 'urgent');
+        }
+        this.checkProgression();
+        this.renderActiveTab();
+    },
+
+    decryptSorm(sormId) {
+        const s = SORM_DB[sormId];
+        if (!s || !this.spendAp(s.cost)) return;
+        State.decryptedSorm.push(sormId);
+        UI.addLog(`СОРМ-2: Канал «${s.title}» успешно дешифрован.`, 'success');
+        if (s.unlocks) {
+            if (s.unlocks.loc && !State.discoveredLocs.includes(s.unlocks.loc)) {
+                State.discoveredLocs.push(s.unlocks.loc);
+                UI.notify('tab-map', '!');
+            }
+            if (s.unlocks.act && State.act < s.unlocks.act) State.act = s.unlocks.act;
+            if (s.unlocks.leakBump) State.leakRisk = Math.min(100, State.leakRisk + s.unlocks.leakBump);
+        }
+        this.checkProgression();
+        UI.updateHUD();
+        this.renderActiveTab();
+    },
+
+    linkClue(linkId) {
+        const lk = DEDUCTION_LINKS.find(x => x.id === linkId);
+        if (!lk || !this.spendAp(1)) return;
+        State.linkedClues.push(linkId);
+        if (lk.unlockSus && !State.unlockedSuspects.includes(lk.unlockSus)) State.unlockedSuspects.push(lk.unlockSus);
+        if (lk.unlockRaid) UI.notify('tab-raids', '!');
+        if (lk.threatDrop) State.threat = Math.max(0, State.threat - lk.threatDrop);
+        if (lk.leakDrop) State.leakRisk = Math.max(0, State.leakRisk - lk.leakDrop);
+        UI.addLog(lk.rewardText, 'success');
+        UI.updateHUD();
+        this.renderActiveTab();
+    },
+    interrogate(susId, optIdx) {
+        const data = INTERROGATIONS_DB[susId];
+        const opt = data.options[optIdx];
+        if (!opt || !this.spendAp(opt.cost)) return;
+
+        if (opt.failRisk > 0 && Math.random() < opt.failRisk) {
+            UI.addLog(`ДОПРОС (${SUSPECTS_DB[susId].name}): ${opt.failText}`, 'urgent');
+            this.advanceTime(2);
+            return;
+        }
+
+        State.interrogated[susId] = opt.successText;
+        UI.addLog(`ДОПРОС УСПЕШЕН: ${opt.successText}`, 'success');
+        const rw = opt.reward || {};
+        if (rw.sorm && !State.unlockedSorm.includes(rw.sorm)) { State.unlockedSorm.push(rw.sorm); UI.notify('tab-sorm', '!'); }
+        if (rw.loc && !State.discoveredLocs.includes(rw.loc)) { State.discoveredLocs.push(rw.loc); UI.notify('tab-map', '!'); }
+        if (rw.tri) UI.notify('tab-map', '!');
+        if (rw.flag) State.flags[rw.flag] = true;
+        if (rw.threatDrop) State.threat = Math.max(0, State.threat - rw.threatDrop);
+        if (rw.leakDrop) State.leakRisk = Math.max(0, State.leakRisk - rw.leakDrop);
+
+        this.checkProgression();
+        UI.updateHUD();
+        this.renderActiveTab();
+    },
+
+    executeRaid(raidId, tacIdx) {
+        const r = RAIDS_DB.find(x => x.id === raidId);
+        const tac = r.tactics[tacIdx];
+        if (!r || !tac || !this.spendAp(r.cost)) return;
+
+        State.completedRaids.push(raidId);
+        if (r.targetSus && !State.detainedSuspects.includes(r.targetSus)) {
+            State.detainedSuspects.push(r.targetSus);
+            UI.notify('tab-interrogation', '!');
+        }
+        if (tac.evReward && !State.unlockedEvidence.includes(tac.evReward)) {
+            State.unlockedEvidence.push(tac.evReward);
+            UI.notify('tab-evidence', '!');
+        }
+        State.leakRisk = Math.max(0, Math.min(100, State.leakRisk + (tac.leakRisk || 0)));
+        State.threat = Math.max(0, State.threat - (tac.threatDrop || 0));
+        UI.addLog(`СПЕЦОПЕРАЦИЯ «${r.title}»: ${tac.text}`, 'success');
+        UI.updateHUD();
+
+        if (tac.isFinal) {
+            const clean = State.leakRisk < 30 && State.completedRaids.includes('raid_mole');
+            const summary = clean
+                ? 'БЛЕСТЯЩАЯ ПОБЕДА! База ДРГ разгромлена, главарь «Амир» захвачен живым, «крот» в штабе разоблачен, а серия терактов в регионе полностью предотвращена. Представлены к государственной награде.'
+                : 'ОПЕРАЦИЯ ЗАВЕРШЕНА С ПОТЕРЯМИ. Основная база боевиков ликвидирована, но из-за утечки данных часть пособников скрылась. Следствию предстоит долгая зачистка.';
+            UI.showModal('ИТОГИ КОНТРТЕРРОРИСТИЧЕСКОЙ ОПЕРАЦИИ', summary);
+        }
+        this.renderActiveTab();
+    },
+
+    checkProgression() {
+        if (State.threat >= 100 && !State.flags.gameOver) {
+            State.flags.gameOver = true;
+            UI.showModal('КРИТИЧЕСКИЙ ПРОВАЛ ОПЕРАЦИИ', 'Уровень террористической угрозы достиг 100%. ДРГ осуществила серию скоординированных взрывов на объектах энергетики и транспорта. Вы отстранены от командования.');
+        }
+    },
+
+    renderBriefing(box) {
+        box.innerHTML = '';
+        const make = (t, c, txt, p) => { const e = document.createElement(t); if (c) e.className = c; if (txt) e.textContent = txt; if (p) p.appendChild(e); return e; };
+
+        make('div', 'panel-header', 'ОПЕРАТИВНАЯ СВОДКА И ДИРЕКТИВЫ ШТАБА', box);
+        const c1 = make('div', 'card', '', box);
+        c1.style.marginTop = '12px';
+        make('div', 'card-title', 'ОБСТАНОВКА В РЕГИОНЕ (ОКТЯБРЬ 2010 Г.)', c1);
+        make('div', '', '14 октября в 03:15 на 42-м км Транссиба подорван грузовой состав. Анализ почерка указывает на глубоко законспирированную диверсионно-террористическую группу (ДРГ). Вам предоставлены полномочия руководителя Оперативного штаба КТО.', c1);
+
+        const c2 = make('div', 'card', '', box);
+        make('div', 'card-title', 'ПОРЯДОК РАБОТЫ ПОЛКОВНИКА ОШ', c2);
+        const steps = [
+            '1. Изучайте вещдоки во вкладке «УЛИКИ И ДОСЬЕ» и назначайте криминалистические экспертизы.',
+            '2. Проводите пеленгацию IMEI по сотовым вышкам и выставляйте наружное наблюдение (НН) на «КАРТЕ». Не забывайте нажимать «+2 ЧАСА» для получения сводок от наружки.',
+            '3. Дешифруйте радиоперехваты в разделе «СОРМ» и соединяйте факты на «СХЕМЕ СВЯЗЕЙ».',
+            '4. Планируйте захваты силами ЦСН ФСБ, допрашивайте задержанных в ИВС и вычислите «крота» внутри силового ведомства до того, как угроза достигнет 100%.'
+        ];
+        steps.forEach(s => { const p = make('div', '', s, c2); p.style.marginBottom = '6px'; p.style.fontSize = '0.86rem'; });
+    },
+
+    renderTab(tabId) {
+        const el = document.getElementById(tabId);
+        if (!el) return;
+        if (tabId === 'tab-briefing') this.renderBriefing(el);
+        if (tabId === 'tab-map') MapSystem.render(el);
+        if (tabId === 'tab-evidence') EvidenceSystem.render(el);
+        if (tabId === 'tab-sorm') SormAndBoard.renderSorm(el);
+        if (tabId === 'tab-board') SormAndBoard.renderBoard(el);
+        if (tabId === 'tab-interrogation') TacticalSystem.renderInterrogations(el);
+        if (tabId === 'tab-raids') TacticalSystem.renderRaids(el);
+    },
+
+    renderActiveTab() {
+        const active = document.querySelector('.tab-content.active');
+        if (active) this.renderTab(active.id);
+    },
+
+    saveGame() {
+        localStorage.setItem('shield_2010_save', JSON.stringify(State));
+        UI.addLog('Материалы уголовного дела и текущая диспозиция сохранены в архив.', 'info');
+    },
+
+    resetGame() {
+        localStorage.removeItem('shield_2010_save');
+        location.reload();
+    },
+
+    boot() {
+        UI.init();
+        const saved = localStorage.getItem('shield_2010_save');
+        if (saved) {
+            Object.assign(State, JSON.parse(saved));
+            UI.addLog('Загружена сохраненная сессия оперативного штаба.', 'info');
+        } else {
+            UI.addLog('Система АСУ «ЩИТ-2010» запущена. Получено спецсообщение №412 о подрыве на 42-м км.', 'urgent');
+        }
+        UI.updateHUD();
+        UI.renderLogs();
+        this.renderBriefing(document.getElementById('tab-briefing'));
+    }
+};
+
+window.onload = () => Engine.boot();
+</script>
+</body>
+</html>
